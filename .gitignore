@@ -1,0 +1,7 @@
+# 절대 올리면 안 되는 것
+*.plain.json
+data.json
+*.pw
+.pw
+*.key
+.env
