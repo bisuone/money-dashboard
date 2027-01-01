@@ -591,30 +591,59 @@
   }
 
   /* ───────────── 연봉 ───────────── */
+  function salaryTotal(r) {
+    if (r.total != null) return r.total;
+    if (r.incentive != null && r.pay != null) return r.pay + r.incentive;
+    return r.pay != null ? r.pay : 0;
+  }
+
   function renderSalary() {
     var host = $('salaryChart');
-    var all = DATA.salary || [];
-    var rows = all.filter(function (r) { return r.pay; });
-    var W = Math.max(host.clientWidth || 300, 260), H = 150;
-    var pad = { l: 34, r: 8, t: 18, b: 22 };
-    var max = Math.max.apply(null, rows.map(function (r) { return r.pay; })) * 1.16;
-    var bw = (W - pad.l - pad.r) / rows.length;
-    var g = '';
+    var all = (DATA.salary || []).slice().sort(function (a, b) { return a.year - b.year; });
+    var rows = all.filter(function (r) { return r.pay != null; });
+    var W = Math.max(host.clientWidth || 300, 260), H = 168;
+    var pad = { l: 6, r: 6, t: 22, b: 24 };
+    var max = Math.max(1, Math.max.apply(null, rows.map(salaryTotal))) * 1.16;
+    var bw = (W - pad.l - pad.r) / Math.max(rows.length, 1);
+    var defs = '', g = '';
+    g += '<line x1="' + pad.l + '" x2="' + (W - pad.r) + '" y1="' + (H - pad.b) + '" y2="' + (H - pad.b) + '" stroke="#EDF0F4"/>';
     rows.forEach(function (r, i) {
-      var bh = (H - pad.t - pad.b) * (r.pay / max);
-      var x = pad.l + i * bw + bw * 0.18, y = H - pad.b - bh;
-      g += '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + (bw * 0.64).toFixed(1) + '" height="' + bh.toFixed(1) +
-        '" rx="6" fill="' + (i === rows.length - 1 ? '#3182F6' : '#D8E5FB') + '"/>';
-      g += '<text x="' + (x + bw * 0.32).toFixed(1) + '" y="' + (y - 6).toFixed(1) + '" text-anchor="middle" font-size="9.5" font-weight="700" fill="#4E5968">' + (r.pay / 1e4).toLocaleString() + '</text>';
-      g += '<text x="' + (x + bw * 0.32).toFixed(1) + '" y="' + (H - pad.b + 14) + '" text-anchor="middle" font-size="9.5" fill="#A3ACB9">' + r.year + '</text>';
+      var latest = i === rows.length - 1;
+      var total = salaryTotal(r);
+      var inc = r.incentive != null ? Math.max(0, r.incentive) : 0;
+      var bh = (H - pad.t - pad.b) * (total / max);
+      var ih = total > 0 ? bh * (Math.min(inc, total) / total) : 0;
+      var x = pad.l + i * bw + bw * 0.18, w = bw * 0.64, y = H - pad.b - bh;
+      var cid = 'salClip' + i;
+      defs += '<clipPath id="' + cid + '"><rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + w.toFixed(1) + '" height="' + bh.toFixed(1) + '" rx="6"/></clipPath>';
+      g += '<g clip-path="url(#' + cid + ')">';
+      g += '<rect x="' + x.toFixed(1) + '" y="' + (y + ih).toFixed(1) + '" width="' + w.toFixed(1) + '" height="' + Math.max(0, bh - ih + 0.6).toFixed(1) + '" fill="' + (latest ? '#3182F6' : '#C9DCFA') + '"/>';
+      if (ih > 0) g += '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + w.toFixed(1) + '" height="' + (ih + 0.6).toFixed(1) + '" fill="' + (latest ? '#FFB020' : '#FFD48A') + '"/>';
+      g += '</g>';
+      g += '<text x="' + (x + w / 2).toFixed(1) + '" y="' + (y - 6).toFixed(1) + '" text-anchor="middle" font-size="9" font-weight="700" fill="#4E5968">' + Math.round(total / 1e4).toLocaleString() + '</text>';
+      g += '<text x="' + (x + w / 2).toFixed(1) + '" y="' + (H - pad.b + 15) + '" text-anchor="middle" font-size="9.5" font-weight="' + (latest ? '700' : '400') + '" fill="' + (latest ? '#3182F6' : '#A3ACB9') + '">' + r.year + '</text>';
     });
-    host.innerHTML = '<svg width="100%" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '">' + g + '</svg>';
+    host.innerHTML = '<svg width="100%" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '">' + defs + g + '</svg>' +
+      '<div class="sal-legend"><span><i style="background:#3182F6"></i>연봉</span>' +
+      '<span><i style="background:#FFB020"></i>인센티브</span>' +
+      '<span class="unit">위 숫자 = 총수령 (만원)</span></div>';
 
-    $('salaryList').innerHTML = all.map(function (r) {
-      return '<div class="sal"><div class="sal-y">' + r.year + '</div>' +
-        '<div class="sal-m"><div class="sal-pay">' + (r.pay ? num(r.pay) + '원' : '—') + '</div>' +
-        '<div class="sal-chg">' + r.change + '</div></div></div>';
+    $('salaryList').innerHTML = all.map(function (r, i) {
+      var latest = i === all.length - 1;
+      return '<div class="sal' + (latest ? ' latest' : '') + '"><div class="sal-y">' + r.year + '</div>' +
+        '<div class="sal-m"><div class="sal-cols">' +
+          '<div class="sal-col"><span>연봉</span><b>' + (r.pay != null ? num(r.pay) : '–') + '</b></div>' +
+          '<div class="sal-col"><span>인센티브</span><b>' + (r.incentive != null ? num(r.incentive) : '–') + '</b></div>' +
+          '<div class="sal-col tot"><span>총수령</span><b>' + (r.total != null ? num(r.total) : (r.incentive === null ? '–' : num(salaryTotal(r)))) + '</b></div>' +
+        '</div>' +
+        (r.change ? '<div class="sal-chg">' + r.change + '</div>' : '') +
+      '</div></div>';
     }).join('');
+    if ($('salaryDesc')) {
+      $('salaryDesc').textContent = rows.length
+        ? rows[0].year + '–' + rows[rows.length - 1].year + '년 · 연봉·인센티브·총수령 (단위 원)'
+        : '기록 없음';
+    }
   }
 
   /* ───────────── 판독 노트 ───────────── */

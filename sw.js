@@ -1,5 +1,5 @@
 /* 오프라인 셸 캐시. 앱을 갱신할 때는 CACHE 이름의 버전을 올린다. */
-var CACHE = 'money-pwa-v1';
+var CACHE = 'money-pwa-v2';
 var SHELL = ['./', './index.html', './styles.css', './app.js', './manifest.json',
              './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
